@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ye.minimaltv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.ye.minimaltv'
+        minSdk 23
+        targetSdk 30
+        versionCode 1
+        versionName '1.0'
+    }
+}
