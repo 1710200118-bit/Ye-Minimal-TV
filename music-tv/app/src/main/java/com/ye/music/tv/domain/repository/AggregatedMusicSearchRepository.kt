@@ -33,7 +33,7 @@ class AggregatedMusicSearchRepository(
             val perSource = (pageSize.coerceIn(1, 30) / 2).coerceAtLeast(6)
             val results = supervisorScope {
                 val audiusTask = async { runCatching { searchAudius(q, page, perSource) }.getOrNull().orEmpty() }
-                val archiveTask = async { runCatching { searchArchive(q, page, perSource) }.getOrNull().orEmpty() }
+                val archiveTask = async { try { searchArchive(q, page, perSource) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { emptyList() } }
                 listOf(audiusTask, archiveTask).awaitAll().flatten()
             }
             val unique = results.distinctBy { normalize(it.title) + "|" + normalize(it.artist) }
@@ -89,10 +89,10 @@ class AggregatedMusicSearchRepository(
             async {
                 runCatching {
                     val metadata = archive.metadata(doc.identifier)
-                    val audio = metadata.files.firstOrNull { file ->
+                    val license = metadata.metadata?.licenseurl?.toString()?.lowercase(Locale.ROOT).orEmpty()\n                    if (!license.contains("creativecommons.org/licenses") && !license.contains("creativecommons.org/publicdomain") && !license.contains("publicdomain")) return@runCatching null\n                    val audio = metadata.files.firstOrNull { file ->
                         val name = file.name.orEmpty().lowercase(Locale.ROOT)
                         val format = file.format.orEmpty().lowercase(Locale.ROOT)
-                        file.private != "true" &&
+                        file.isPrivate != "true" &&
                             (name.endsWith(".mp3") || format.contains("mp3")) &&
                             file.size?.toLongOrNull()?.let { it > 0L } == true
                     }
@@ -100,7 +100,7 @@ class AggregatedMusicSearchRepository(
                     val encodedName = URLEncoder.encode(audio!!.name, StandardCharsets.UTF_8.name()).replace("+", "%20")
                     val title = metadata.metadata?.title?.takeIf(String::isNotBlank)
                         ?: doc.title?.takeIf(String::isNotBlank) ?: audio.name.substringBeforeLast('.')
-                    val artist = metadata.metadata?.creator?.toString()?.takeIf(String::isNotBlank)
+                    val artist = metadata.metadata?.creator?.let { if (it is List<*>) it.joinToString(", ") else it.toString() }?.takeIf(String::isNotBlank)
                         ?: doc.creator?.takeIf(String::isNotBlank) ?: "Internet Archive"
                     Song(
                         id = "archive:${doc.identifier}:${audio.name}",
