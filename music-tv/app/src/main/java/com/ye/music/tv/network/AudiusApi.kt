@@ -1,11 +1,9 @@
 package com.ye.music.tv.network
 
 import com.squareup.moshi.Json
-import com.squareup.moshi.JsonClass
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-@JsonClass(generateAdapter = true)
 data class AudiusSearchResponse(@Json(name = "data") val data: List<AudiusTrackDto> = emptyList())
 
 @JsonClass(generateAdapter = true)
