@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2); wp.topMargin=dp(10); root.addView(weather,wp);
         weather.setFocusable(true);
         weather.setOnClickListener(v -> askCity());
-        weather.setOnFocusChangeListener((v,f)->v.setTextColor(f?0xFF8ED0FF:Color.WHITE));
+        weather.setOnFocusChangeListener((v,f)->((TextView)v).setTextColor(f?0xFF8ED0FF:Color.WHITE));
 
         LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2); ap.topMargin=dp(13); ap.bottomMargin=dp(4); root.addView(actions,ap);
