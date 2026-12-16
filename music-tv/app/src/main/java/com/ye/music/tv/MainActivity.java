@@ -13,8 +13,13 @@ import android.view.View;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
+    private static final String SEARCH_TAG = "YeMusicSearch";
     private WebView web;
     public class TVBridge {
+        @JavascriptInterface public boolean matches(String text, String query) {
+            try { return com.ye.music.tv.domain.search.PinyinMatcher.INSTANCE.matches(text, query); }
+            catch (Exception ignored) { return text != null && query != null && text.toLowerCase().contains(query.toLowerCase()); }
+        }
         @JavascriptInterface public void open(String url) {
             try {
                 Uri uri = Uri.parse(url);
