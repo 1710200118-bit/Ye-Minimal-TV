@@ -1,21 +1,33 @@
 package com.ye.minimaltv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -24,19 +36,31 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private LinearLayout root, row;
+    private TextView weather;
     private final Handler handler = new Handler();
     private final List<ResolveInfo> apps = new ArrayList<>();
-    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private int wallpaperIndex = -1;
+    private final String[] wallpapers = {
+        "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=1920&q=85",
+        "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1920&q=85",
+        "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=85",
+        "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1920&q=85",
+        "https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=1920&q=85",
+        "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1920&q=85"
+    };
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
 
     private final Runnable clock = new Runnable() {
         @Override public void run() {
-            TextView time = findViewById(1001);
-            TextView date = findViewById(1002);
+            TextView time = findViewById(1001), date = findViewById(1002);
             Date now = new Date();
             if (time != null) time.setText(new SimpleDateFormat("HH:mm", Locale.CHINA).format(now));
             if (date != null) date.setText(new SimpleDateFormat("EEEE  ·  yyyy年MM月dd日", Locale.CHINA).format(now));
             handler.postDelayed(this, 1000);
         }
+    };
+    private final Runnable autoWallpaper = new Runnable() {
+        @Override public void run() { changeWallpaper(); handler.postDelayed(this, 30L * 60L * 1000L); }
     };
 
     @Override public void onCreate(Bundle state) {
@@ -47,7 +71,14 @@ public class MainActivity extends Activity {
         buildUI();
         loadApps();
         handler.post(clock);
+        changeWallpaper();
+        handler.postDelayed(autoWallpaper, 30L * 60L * 1000L);
+        String city = prefs().getString("city", "");
+        if (city.isEmpty()) weather.setText("天气未设置 · 点击设置城市");
+        else loadWeather(city);
     }
+
+    private SharedPreferences prefs() { return getSharedPreferences("launcher", MODE_PRIVATE); }
 
     private GradientDrawable shape(int[] colors, int radius, int stroke) {
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
@@ -55,157 +86,151 @@ public class MainActivity extends Activity {
         if (stroke > 0) d.setStroke(dp(1), stroke);
         return d;
     }
-
-    private TextView label(String text, int size, int color, boolean bold) {
-        TextView v = new TextView(this);
-        v.setText(text); v.setTextSize(size); v.setTextColor(color);
+    private TextView label(String s, int size, int color, boolean bold) {
+        TextView v = new TextView(this); v.setText(s); v.setTextSize(size); v.setTextColor(color);
         if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
+    }
+    private TextView action(String s) {
+        TextView v = label(s, 14, Color.WHITE, true);
+        v.setGravity(Gravity.CENTER); v.setPadding(dp(16), dp(10), dp(16), dp(10));
+        v.setFocusable(true); v.setBackground(shape(new int[]{0xCC25496B,0xCC142B45},18,0x667DB7E8));
+        v.setOnFocusChangeListener((view, f) -> {
+            view.setBackground(shape(f ? new int[]{0xFF347CC0,0xFF1D4F80} : new int[]{0xCC25496B,0xCC142B45},18,f?0xFFB9E2FF:0x667DB7E8));
+            view.setScaleX(f?1.05f:1f); view.setScaleY(f?1.05f:1f);
+        });
         return v;
     }
 
     private void buildUI() {
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(58), dp(34), dp(58), dp(28));
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(58), dp(28), dp(58), dp(24));
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF071426, 0xFF102B4B, 0xFF09101E, 0xFF050914}));
+                new int[]{0xFF071426,0xFF102B4B,0xFF09101E,0xFF050914}));
         setContentView(root);
 
-        TextView brand = label("叶  ·  极简TV", 30, Color.WHITE, true);
-        root.addView(brand);
+        root.addView(label("叶  ·  极简TV",30,Color.WHITE,true));
+        TextView tagline = label("YOUR TV. YOUR SPACE.",11,0xFF9ACDF4,true);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2,-2); tp.topMargin=dp(3); root.addView(tagline,tp);
 
-        TextView tagline = label("YOUR TV. YOUR SPACE.", 11, 0xFF79B9E8, true);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-        tp.topMargin = dp(5);
-        root.addView(tagline, tp);
+        LinearLayout info = new LinearLayout(this); info.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1,-2); ip.topMargin=dp(12); root.addView(info,ip);
+        TextView time=label("--:--",42,Color.WHITE,true); time.setId(1001); info.addView(time);
+        TextView date=label("正在获取日期",15,0xFFD0DDEC,false); date.setId(1002);
+        LinearLayout.LayoutParams datep=new LinearLayout.LayoutParams(-2,-2); datep.leftMargin=dp(20); info.addView(date,datep);
 
-        LinearLayout info = new LinearLayout(this);
-        info.setGravity(Gravity.CENTER_VERTICAL);
-        info.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
-        ip.topMargin = dp(23);
-        root.addView(info, ip);
+        weather = label("天气加载中…",16,0xFFFFFFFF,true);
+        LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2); wp.topMargin=dp(10); root.addView(weather,wp);
+        weather.setFocusable(true);
+        weather.setOnClickListener(v -> askCity());
+        weather.setOnFocusChangeListener((v,f)->v.setTextColor(f?0xFF8ED0FF:Color.WHITE));
 
-        TextView time = label("--:--", 44, Color.WHITE, true);
-        time.setId(1001);
-        info.addView(time);
+        LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2); ap.topMargin=dp(13); ap.bottomMargin=dp(4); root.addView(actions,ap);
+        TextView change=action("更换壁纸"); actions.addView(change);
+        change.setOnClickListener(v -> changeWallpaper());
+        TextView city=action("设置天气城市"); LinearLayout.LayoutParams cityp=new LinearLayout.LayoutParams(-2,-2); cityp.leftMargin=dp(12); actions.addView(city,cityp);
+        city.setOnClickListener(v -> askCity());
 
-        TextView date = label("正在获取日期", 16, 0xFFB8C9DD, false);
-        date.setId(1002);
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-2, -2);
-        dp.leftMargin = dp(22);
-        info.addView(date, dp);
+        LinearLayout section=new LinearLayout(this); section.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams secp=new LinearLayout.LayoutParams(-1,-2); secp.topMargin=dp(23); secp.bottomMargin=dp(10); root.addView(section,secp);
+        section.addView(label("我的应用",22,Color.WHITE,true));
+        section.addView(label("  ·  按 OK 键打开",13,0xFFB5C8DD,false));
 
-        LinearLayout section = new LinearLayout(this);
-        section.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams secp = new LinearLayout.LayoutParams(-1, -2);
-        secp.topMargin = dp(34);
-        secp.bottomMargin = dp(15);
-        root.addView(section, secp);
+        HorizontalScrollView scroll=new HorizontalScrollView(this); scroll.setHorizontalScrollBarEnabled(false); scroll.setClipToPadding(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,dp(190)));
+        row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(row,new HorizontalScrollView.LayoutParams(-2,-1));
+        TextView footer=label("网络壁纸自动轮换 · 天气数据由 Open-Meteo 提供",11,0xFFB5C8DD,false);
+        LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-2,-2); fp.topMargin=dp(12); root.addView(footer,fp);
+    }
 
-        TextView heading = label("我的应用", 23, Color.WHITE, true);
-        section.addView(heading);
-        TextView hint = label("  ·  按 OK 键打开", 13, 0xFF91A9C4, false);
-        section.addView(hint);
+    private void askCity() {
+        EditText input=new EditText(this); input.setSingleLine(true);
+        input.setHint("输入城市，例如：东京、上海、北京");
+        input.setText(prefs().getString("city",""));
+        new AlertDialog.Builder(this).setTitle("设置天气城市").setMessage("输入城市名称，天气将自动更新")
+            .setView(input).setNegativeButton("取消",null).setPositiveButton("确定",(d,w)->{
+                String c=input.getText().toString().trim();
+                if(!c.isEmpty()){ prefs().edit().putString("city",c).apply(); loadWeather(c); }
+            }).show();
+    }
 
-        HorizontalScrollView scroll = new HorizontalScrollView(this);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setClipToPadding(false);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(205)));
+    private void changeWallpaper() {
+        wallpaperIndex=(wallpaperIndex+1)%wallpapers.length;
+        final String url=wallpapers[wallpaperIndex];
+        new Thread(() -> {
+            HttpURLConnection c=null;
+            try {
+                c=(HttpURLConnection)new URL(url).openConnection(); c.setConnectTimeout(12000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(true);
+                try(InputStream in=c.getInputStream()) {
+                    Bitmap b=BitmapFactory.decodeStream(in);
+                    if(b!=null) runOnUiThread(()->root.setBackground(new BitmapDrawable(getResources(),b)));
+                }
+            } catch(Exception ignored) { runOnUiThread(()->{ if(wallpaperIndex==0) root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF071426,0xFF102B4B,0xFF050914})); }); }
+            finally { if(c!=null)c.disconnect(); }
+        }).start();
+    }
 
-        row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        scroll.addView(row, new HorizontalScrollView.LayoutParams(-2, -1));
-
-        TextView footer = label("简洁 · 清晰 · 专注观影", 12, 0xFF7188A4, false);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
-        fp.topMargin = dp(20);
-        root.addView(footer, fp);
+    private String get(String u) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
+        c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setRequestProperty("User-Agent","YeMinimalTV/3.0");
+        try(InputStream in=c.getInputStream()) {
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream(); byte[] buf=new byte[4096]; int n;
+            while((n=in.read(buf))!=-1) out.write(buf,0,n);
+            return new String(out.toByteArray(),"UTF-8");
+        } finally { c.disconnect(); }
+    }
+    private void loadWeather(String city) {
+        weather.setText(city+" · 天气获取中…");
+        new Thread(() -> {
+            try {
+                String geo=get("https://geocoding-api.open-meteo.com/v1/search?name="+URLEncoder.encode(city,"UTF-8")+"&count=1&language=zh&format=json");
+                JSONObject first=new JSONObject(geo).optJSONArray("results").optJSONObject(0);
+                if(first==null) throw new Exception("找不到城市");
+                double lat=first.getDouble("latitude"), lon=first.getDouble("longitude");
+                String name=first.optString("name",city);
+                String raw=get("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,relative_humidity_2m,weather_code&timezone=auto");
+                JSONObject current=new JSONObject(raw).getJSONObject("current");
+                double temp=current.getDouble("temperature_2m"); int code=current.getInt("weather_code");
+                int humidity=current.optInt("relative_humidity_2m");
+                String desc=weatherText(code);
+                String result=name+"  "+Math.round(temp)+"°C  "+desc+"  湿度"+humidity+"%";
+                runOnUiThread(()->weather.setText(result));
+            } catch(Exception e) { runOnUiThread(()->weather.setText(city+" · 天气获取失败，检查网络或城市名称")); }
+        }).start();
+    }
+    private String weatherText(int c) {
+        if(c==0)return "晴"; if(c<=3)return "多云"; if(c==45||c==48)return "有雾";
+        if(c>=51&&c<=67)return "小雨"; if(c>=71&&c<=77)return "降雪";
+        if(c>=80&&c<=82)return "阵雨"; if(c>=95)return "雷雨"; return "阴";
     }
 
     private void loadApps() {
-        PackageManager pm = getPackageManager();
-        Intent leanback = new Intent(Intent.ACTION_MAIN);
-        leanback.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> list = pm.queryIntentActivities(leanback, 0);
-        if (list == null || list.isEmpty()) {
-            Intent launch = new Intent(Intent.ACTION_MAIN);
-            launch.addCategory(Intent.CATEGORY_LAUNCHER);
-            list = pm.queryIntentActivities(launch, 0);
-        }
-
-        for (ResolveInfo ri : list) {
-            if (ri.activityInfo == null || ri.activityInfo.packageName.equals(getPackageName())) continue;
-            apps.add(ri);
-            if (apps.size() >= 12) break;
-        }
-
-        if (apps.isEmpty()) {
-            TextView empty = label("暂未发现可启动的应用", 17, 0xFFB9C7D8, false);
-            row.addView(empty);
-            return;
-        }
-
-        for (int i = 0; i < apps.size(); i++) {
-            final ResolveInfo app = apps.get(i);
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER);
-            card.setFocusable(true);
-            card.setFocusableInTouchMode(true);
-            card.setPadding(dp(12), dp(13), dp(12), dp(12));
-            card.setBackground(shape(new int[]{0xCC203B5A, 0xCC122840}, 22, 0x554E83B5));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(174), dp(174));
-            cp.rightMargin = dp(17);
-            row.addView(card, cp);
-
-            ImageView icon = new ImageView(this);
-            try { icon.setImageDrawable(app.loadIcon(pm)); } catch (Exception ignored) {}
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            card.addView(icon, new LinearLayout.LayoutParams(dp(72), dp(72)));
-
-            TextView name = label(String.valueOf(app.loadLabel(pm)), 15, Color.WHITE, true);
-            name.setGravity(Gravity.CENTER);
-            name.setMaxLines(2);
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
-            np.topMargin = dp(12);
-            card.addView(name, np);
-
-            card.setOnFocusChangeListener((v, focused) -> {
-                v.animate().scaleX(focused ? 1.07f : 1f).scaleY(focused ? 1.07f : 1f).setDuration(140).start();
-                v.setElevation(focused ? dp(15) : dp(2));
-                v.setBackground(focused
-                        ? shape(new int[]{0xFF347CC0, 0xFF1D4F80}, 22, 0xFF9BD5FF)
-                        : shape(new int[]{0xCC203B5A, 0xCC122840}, 22, 0x554E83B5));
-            });
-
-            card.setOnClickListener(v -> {
-                try {
-                    Intent launch = new Intent(Intent.ACTION_MAIN);
-                    launch.addCategory(Intent.CATEGORY_LAUNCHER);
-                    launch.setClassName(app.activityInfo.packageName, app.activityInfo.name);
-                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(launch);
-                } catch (Exception ignored) {
-                    try { startActivity(pm.getLaunchIntentForPackage(app.activityInfo.packageName)); }
-                    catch (Exception ignoredAgain) {}
-                }
-            });
-            if (i == 0) card.requestFocus();
+        PackageManager pm=getPackageManager();
+        Intent q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        List<ResolveInfo> list=pm.queryIntentActivities(q,0);
+        if(list==null||list.isEmpty()){ q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LAUNCHER); list=pm.queryIntentActivities(q,0); }
+        for(ResolveInfo ri:list){ if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())){apps.add(ri);if(apps.size()>=12)break;} }
+        if(apps.isEmpty()){row.addView(label("暂未发现可启动的应用",17,0xFFB9C7D8,false));return;}
+        for(int i=0;i<apps.size();i++){
+            final ResolveInfo app=apps.get(i);
+            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setGravity(Gravity.CENTER);
+            card.setFocusable(true); card.setFocusableInTouchMode(true); card.setPadding(dp(12),dp(13),dp(12),dp(12));
+            card.setBackground(shape(new int[]{0xCC203B5A,0xCC122840},22,0x554E83B5));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(174),dp(170)); cp.rightMargin=dp(17); row.addView(card,cp);
+            ImageView icon=new ImageView(this); try{icon.setImageDrawable(app.loadIcon(pm));}catch(Exception ignored){}
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER); card.addView(icon,new LinearLayout.LayoutParams(dp(72),dp(72)));
+            TextView name=label(String.valueOf(app.loadLabel(pm)),15,Color.WHITE,true); name.setGravity(Gravity.CENTER); name.setMaxLines(2);
+            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2); np.topMargin=dp(10); card.addView(name,np);
+            card.setOnFocusChangeListener((v,f)->{v.animate().scaleX(f?1.07f:1f).scaleY(f?1.07f:1f).setDuration(140).start();v.setElevation(f?dp(15):dp(2));v.setBackground(shape(f?new int[]{0xFF347CC0,0xFF1D4F80}:new int[]{0xCC203B5A,0xCC122840},22,f?0xFF9BD5FF:0x554E83B5));});
+            card.setOnClickListener(v->{try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setClassName(app.activityInfo.packageName,app.activityInfo.name);launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);}catch(Exception e){try{startActivity(pm.getLaunchIntentForPackage(app.activityInfo.packageName));}catch(Exception ignored){}}});
+            if(i==0)card.requestFocus();
         }
     }
-
-    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-            View focused = getCurrentFocus();
-            if (focused != null) { focused.performClick(); return true; }
-        }
-        return super.onKeyDown(keyCode, event);
+    @Override public boolean onKeyDown(int keyCode,KeyEvent event){
+        if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){View v=getCurrentFocus();if(v!=null){v.performClick();return true;}}
+        return super.onKeyDown(keyCode,event);
     }
-
-    @Override protected void onDestroy() {
-        handler.removeCallbacks(clock);
-        super.onDestroy();
-    }
+    @Override protected void onDestroy(){handler.removeCallbacks(clock);handler.removeCallbacks(autoWallpaper);super.onDestroy();}
 }
