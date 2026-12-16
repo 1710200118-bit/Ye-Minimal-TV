@@ -208,26 +208,84 @@ public class MainActivity extends Activity {
 
     private void loadApps() {
         PackageManager pm=getPackageManager();
+        java.util.LinkedHashMap<String, ResolveInfo> available=new java.util.LinkedHashMap<>();
         Intent q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> list=pm.queryIntentActivities(q,0);
-        if(list==null||list.isEmpty()){ q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LAUNCHER); list=pm.queryIntentActivities(q,0); }
-        for(ResolveInfo ri:list){ if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())){apps.add(ri);if(apps.size()>=12)break;} }
-        if(apps.isEmpty()){row.addView(label("暂未发现可启动的应用",17,0xFFB9C7D8,false));return;}
-        for(int i=0;i<apps.size();i++){
-            final ResolveInfo app=apps.get(i);
-            LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setGravity(Gravity.CENTER);
-            card.setFocusable(true); card.setFocusableInTouchMode(true); card.setPadding(dp(12),dp(13),dp(12),dp(12));
-            card.setBackground(shape(new int[]{0xCC203B5A,0xCC122840},22,0x554E83B5));
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(174),dp(170)); cp.rightMargin=dp(17); row.addView(card,cp);
-            ImageView icon=new ImageView(this); try{icon.setImageDrawable(app.loadIcon(pm));}catch(Exception ignored){}
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER); card.addView(icon,new LinearLayout.LayoutParams(dp(72),dp(72)));
-            TextView name=label(String.valueOf(app.loadLabel(pm)),15,Color.WHITE,true); name.setGravity(Gravity.CENTER); name.setMaxLines(2);
-            LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2); np.topMargin=dp(10); card.addView(name,np);
-            card.setOnFocusChangeListener((v,f)->{v.animate().scaleX(f?1.07f:1f).scaleY(f?1.07f:1f).setDuration(140).start();v.setElevation(f?dp(15):dp(2));v.setBackground(shape(f?new int[]{0xFF347CC0,0xFF1D4F80}:new int[]{0xCC203B5A,0xCC122840},22,f?0xFF9BD5FF:0x554E83B5));});
-            card.setOnClickListener(v->{try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setClassName(app.activityInfo.packageName,app.activityInfo.name);launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);}catch(Exception e){try{startActivity(pm.getLaunchIntentForPackage(app.activityInfo.packageName));}catch(Exception ignored){}}});
-            if(i==0)card.requestFocus();
+        List<ResolveInfo> tv=pm.queryIntentActivities(q,0);
+        if(tv!=null) for(ResolveInfo ri:tv) if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())) available.putIfAbsent(ri.activityInfo.packageName,ri);
+        q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> phone=pm.queryIntentActivities(q,0);
+        if(phone!=null) for(ResolveInfo ri:phone) if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())) available.putIfAbsent(ri.activityInfo.packageName,ri);
+
+        apps.clear(); row.removeAllViews();
+        for(ResolveInfo ri:available.values()) { if(apps.size()>=12) break; apps.add(ri); }
+        java.util.Set<String> custom=prefs().getStringSet("custom_apps",new java.util.HashSet<>());
+        for(String pkg:custom) {
+            ResolveInfo ri=available.get(pkg);
+            if(ri!=null&&!containsPackage(pkg)) apps.add(ri);
         }
+        for(int i=0;i<apps.size();i++) addAppCard(apps.get(i),i==0);
+        addAddAppCard();
+        if(apps.isEmpty()) addAddAppCard();
     }
+
+    private boolean containsPackage(String pkg) {
+        for(ResolveInfo ri:apps) if(ri.activityInfo!=null&&ri.activityInfo.packageName.equals(pkg)) return true;
+        return false;
+    }
+
+    private void addAppCard(ResolveInfo app, boolean requestInitialFocus) {
+        PackageManager pm=getPackageManager();
+        LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setGravity(Gravity.CENTER);
+        card.setFocusable(true); card.setFocusableInTouchMode(true); card.setPadding(dp(12),dp(13),dp(12),dp(12));
+        card.setBackground(shape(new int[]{0xAA294867,0xAA142B45},22,0x667DB7E8));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(174),dp(170)); cp.rightMargin=dp(17); row.addView(card,cp);
+        ImageView icon=new ImageView(this); try{icon.setImageDrawable(app.loadIcon(pm));}catch(Exception ignored){}
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER); card.addView(icon,new LinearLayout.LayoutParams(dp(72),dp(72)));
+        TextView name=label(String.valueOf(app.loadLabel(pm)),15,Color.WHITE,true); name.setGravity(Gravity.CENTER); name.setMaxLines(2);
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,-2); np.topMargin=dp(10); card.addView(name,np);
+        card.setOnFocusChangeListener((v,f)->{v.animate().scaleX(f?1.07f:1f).scaleY(f?1.07f:1f).setDuration(140).start();v.setElevation(f?dp(15):dp(2));v.setBackground(shape(f?new int[]{0xFF347CC0,0xFF1D4F80}:new int[]{0xAA294867,0xAA142B45},22,f?0xFFB9E2FF:0x667DB7E8));});
+        card.setOnClickListener(v->{try{Intent launch=new Intent(Intent.ACTION_MAIN);launch.addCategory(Intent.CATEGORY_LAUNCHER);launch.setClassName(app.activityInfo.packageName,app.activityInfo.name);launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);}catch(Exception e){try{Intent fallback=pm.getLaunchIntentForPackage(app.activityInfo.packageName);if(fallback!=null)startActivity(fallback);}catch(Exception ignored){}}});
+        if(requestInitialFocus) card.requestFocus();
+    }
+
+    private void addAddAppCard() {
+        LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setGravity(Gravity.CENTER);
+        card.setFocusable(true); card.setFocusableInTouchMode(true); card.setPadding(dp(12),dp(13),dp(12),dp(12));
+        card.setBackground(shape(new int[]{0x553D6487,0x55203958},22,0x887DB7E8));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(174),dp(170)); cp.rightMargin=dp(17); row.addView(card,cp);
+        TextView plus=label("＋",46,0xFFB9E2FF,true); plus.setGravity(Gravity.CENTER); card.addView(plus,new LinearLayout.LayoutParams(-1,dp(82)));
+        TextView title=label("添加应用",16,Color.WHITE,true); title.setGravity(Gravity.CENTER); card.addView(title);
+        card.setOnFocusChangeListener((v,f)->{v.setScaleX(f?1.06f:1f);v.setScaleY(f?1.06f:1f);v.setBackground(shape(f?new int[]{0xFF347CC0,0xFF1D4F80}:new int[]{0x553D6487,0x55203958},22,f?0xFFB9E2FF:0x887DB7E8));});
+        card.setOnClickListener(v->showAddAppDialog());
+    }
+
+    private void showAddAppDialog() {
+        PackageManager pm=getPackageManager();
+        java.util.LinkedHashMap<String, ResolveInfo> available=new java.util.LinkedHashMap<>();
+        Intent q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        List<ResolveInfo> tv=pm.queryIntentActivities(q,0);
+        if(tv!=null) for(ResolveInfo ri:tv) if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())) available.putIfAbsent(ri.activityInfo.packageName,ri);
+        q=new Intent(Intent.ACTION_MAIN); q.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> phone=pm.queryIntentActivities(q,0);
+        if(phone!=null) for(ResolveInfo ri:phone) if(ri.activityInfo!=null&&!ri.activityInfo.packageName.equals(getPackageName())) available.putIfAbsent(ri.activityInfo.packageName,ri);
+        java.util.ArrayList<ResolveInfo> choices=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        for(ResolveInfo ri:available.values()) if(!containsPackage(ri.activityInfo.packageName)) {
+            choices.add(ri); labels.add(String.valueOf(ri.loadLabel(pm)));
+        }
+        if(choices.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("添加应用").setMessage("没有发现其他可添加的应用。").setPositiveButton("知道了",null).show();
+            return;
+        }
+        String[] names=labels.toArray(new String[0]);
+        new AlertDialog.Builder(this).setTitle("选择要添加的应用").setItems(names,(dialog,which)->{
+            String pkg=choices.get(which).activityInfo.packageName;
+            java.util.Set<String> saved=new java.util.HashSet<>(prefs().getStringSet("custom_apps",new java.util.HashSet<>()));
+            saved.add(pkg); prefs().edit().putStringSet("custom_apps",saved).apply();
+            loadApps();
+        }).setNegativeButton("取消",null).show();
+    }
+
     @Override public boolean onKeyDown(int keyCode,KeyEvent event){
         if(keyCode==KeyEvent.KEYCODE_DPAD_CENTER||keyCode==KeyEvent.KEYCODE_ENTER){View v=getCurrentFocus();if(v!=null){v.performClick();return true;}}
         return super.onKeyDown(keyCode,event);
