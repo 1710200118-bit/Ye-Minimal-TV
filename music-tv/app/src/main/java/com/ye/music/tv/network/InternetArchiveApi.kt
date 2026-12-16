@@ -19,7 +19,7 @@ data class ArchiveMetadataResponse(
 )
 data class ArchiveItemMetadata(
     val title: String? = null,
-    val creator: Any? = null,
+    val creator: Any? = null,\n    val licenseurl: Any? = null,
     val year: String? = null
 )
 data class ArchiveFileDto(
