@@ -5,11 +5,30 @@ import android.os.Bundle;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.JavascriptInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView web;
+    public class TVBridge {
+        @JavascriptInterface public void open(String url) {
+            try {
+                Uri uri = Uri.parse(url);
+                String host = uri.getHost();
+                if (host == null || !(host.equals("y.qq.com") || host.equals("music.163.com") ||
+                    host.equals("www.kugou.com") || host.equals("www.kuwo.cn") ||
+                    host.equals("music.migu.cn") || host.equals("music.91q.com"))) return;
+                runOnUiThread(() -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                    catch (Exception e) { Toast.makeText(MainActivity.this, "电视未安装可打开网页的浏览器", Toast.LENGTH_SHORT).show(); }
+                });
+            } catch (Exception ignored) {}
+        }
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(
@@ -21,8 +40,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
+        web.addJavascriptInterface(new TVBridge(), "TVBridge");
         web.setWebChromeClient(new WebChromeClient());
-        web.setBackgroundColor(0xff090b12);
+        web.setBackgroundColor(0xff10131b);
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
     }
@@ -33,7 +53,7 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
     @Override public void onBackPressed() {
-        if (web != null) web.evaluateJavascript("window.goBack && window.goBack()", null);
+        if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }
     @Override protected void onDestroy() {
