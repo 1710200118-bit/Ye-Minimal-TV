@@ -21,7 +21,7 @@ object NetworkModule {
             .build()
     }
 
-    val audiusApi: AudiusApi by lazy {
+    val internetArchiveApi: InternetArchiveApi by lazy {\n        Retrofit.Builder()\n            .baseUrl("https://archive.org/")\n            .client(client)\n            .addConverterFactory(MoshiConverterFactory.create(moshi))\n            .build()\n            .create(InternetArchiveApi::class.java)\n    }\n\n    val audiusApi: AudiusApi by lazy {
         Retrofit.Builder()
             .baseUrl("https://api.audius.co/")
             .client(client)
