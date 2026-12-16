@@ -12,6 +12,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.text.SimpleDateFormat;
@@ -24,10 +26,15 @@ public class MainActivity extends Activity {
     private LinearLayout root, row;
     private final Handler handler = new Handler();
     private final List<ResolveInfo> apps = new ArrayList<>();
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
     private final Runnable clock = new Runnable() {
         @Override public void run() {
             TextView time = findViewById(1001);
-            if (time != null) time.setText(new SimpleDateFormat("HH:mm  EEEE，MM月dd日", Locale.CHINA).format(new Date()));
+            TextView date = findViewById(1002);
+            Date now = new Date();
+            if (time != null) time.setText(new SimpleDateFormat("HH:mm", Locale.CHINA).format(now));
+            if (date != null) date.setText(new SimpleDateFormat("EEEE  ·  yyyy年MM月dd日", Locale.CHINA).format(now));
             handler.postDelayed(this, 1000);
         }
     };
@@ -42,102 +49,148 @@ public class MainActivity extends Activity {
         handler.post(clock);
     }
 
-    private GradientDrawable bg(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(radius); return d;
+    private GradientDrawable shape(int[] colors, int radius, int stroke) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        d.setCornerRadius(dp(radius));
+        if (stroke > 0) d.setStroke(dp(1), stroke);
+        return d;
+    }
+
+    private TextView label(String text, int size, int color, boolean bold) {
+        TextView v = new TextView(this);
+        v.setText(text); v.setTextSize(size); v.setTextColor(color);
+        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return v;
     }
 
     private void buildUI() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(64, 38, 64, 36);
+        root.setPadding(dp(58), dp(34), dp(58), dp(28));
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF101827, 0xFF172B42, 0xFF080D18}));
+                new int[]{0xFF071426, 0xFF102B4B, 0xFF09101E, 0xFF050914}));
         setContentView(root);
 
-        TextView title = new TextView(this);
-        title.setText("叶·极简TV");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(30);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        root.addView(title);
+        TextView brand = label("叶  ·  极简TV", 30, Color.WHITE, true);
+        root.addView(brand);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("把常用应用，放在触手可及的地方");
-        subtitle.setTextColor(0xFF9EADC0);
-        subtitle.setTextSize(15);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
-        sp.topMargin = 8; sp.bottomMargin = 22;
-        root.addView(subtitle, sp);
+        TextView tagline = label("YOUR TV. YOUR SPACE.", 11, 0xFF79B9E8, true);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+        tp.topMargin = dp(5);
+        root.addView(tagline, tp);
 
-        TextView time = new TextView(this);
-        time.setId(1001); time.setTextColor(0xFFDCE8F7); time.setTextSize(16);
-        root.addView(time);
+        LinearLayout info = new LinearLayout(this);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        info.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
+        ip.topMargin = dp(23);
+        root.addView(info, ip);
 
-        TextView heading = new TextView(this);
-        heading.setText("我的应用");
-        heading.setTextColor(Color.WHITE); heading.setTextSize(20);
-        heading.setTypeface(null, Typeface.BOLD);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-2, -2);
-        hp.topMargin = 34; hp.bottomMargin = 14; root.addView(heading, hp);
+        TextView time = label("--:--", 44, Color.WHITE, true);
+        time.setId(1001);
+        info.addView(time);
+
+        TextView date = label("正在获取日期", 16, 0xFFB8C9DD, false);
+        date.setId(1002);
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-2, -2);
+        dp.leftMargin = dp(22);
+        info.addView(date, dp);
+
+        LinearLayout section = new LinearLayout(this);
+        section.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams secp = new LinearLayout.LayoutParams(-1, -2);
+        secp.topMargin = dp(34);
+        secp.bottomMargin = dp(15);
+        root.addView(section, secp);
+
+        TextView heading = label("我的应用", 23, Color.WHITE, true);
+        section.addView(heading);
+        TextView hint = label("  ·  按 OK 键打开", 13, 0xFF91A9C4, false);
+        section.addView(hint);
+
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, dp(205)));
 
         row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(row, new LinearLayout.LayoutParams(-1, 150));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(row, new HorizontalScrollView.LayoutParams(-2, -1));
+
+        TextView footer = label("简洁 · 清晰 · 专注观影", 12, 0xFF7188A4, false);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+        fp.topMargin = dp(20);
+        root.addView(footer, fp);
     }
 
     private void loadApps() {
         PackageManager pm = getPackageManager();
-        Intent leanback = new Intent(Intent.ACTION_MAIN); leanback.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        Intent leanback = new Intent(Intent.ACTION_MAIN);
+        leanback.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
         List<ResolveInfo> list = pm.queryIntentActivities(leanback, 0);
         if (list == null || list.isEmpty()) {
-            Intent launch = new Intent(Intent.ACTION_MAIN); launch.addCategory(Intent.CATEGORY_LAUNCHER);
+            Intent launch = new Intent(Intent.ACTION_MAIN);
+            launch.addCategory(Intent.CATEGORY_LAUNCHER);
             list = pm.queryIntentActivities(launch, 0);
         }
+
         for (ResolveInfo ri : list) {
             if (ri.activityInfo == null || ri.activityInfo.packageName.equals(getPackageName())) continue;
             apps.add(ri);
-            if (apps.size() >= 8) break;
+            if (apps.size() >= 12) break;
         }
+
         if (apps.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText("暂未发现可启动的应用");
-            empty.setTextColor(0xFFB9C7D8); empty.setTextSize(17);
+            TextView empty = label("暂未发现可启动的应用", 17, 0xFFB9C7D8, false);
             row.addView(empty);
             return;
         }
+
         for (int i = 0; i < apps.size(); i++) {
             final ResolveInfo app = apps.get(i);
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setGravity(Gravity.CENTER);
-            card.setFocusable(true); card.setFocusableInTouchMode(true);
-            card.setBackground(bg(0xFF26384D, 22));
-            card.setPadding(12, 12, 12, 12);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(150, 132);
-            cp.rightMargin = 16;
+            card.setFocusable(true);
+            card.setFocusableInTouchMode(true);
+            card.setPadding(dp(12), dp(13), dp(12), dp(12));
+            card.setBackground(shape(new int[]{0xCC203B5A, 0xCC122840}, 22, 0x554E83B5));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(174), dp(174));
+            cp.rightMargin = dp(17);
             row.addView(card, cp);
 
-            TextView icon = new TextView(this);
-            icon.setText("●"); icon.setTextSize(27); icon.setTextColor(0xFF8FC7FF);
-            card.addView(icon);
-            TextView name = new TextView(this);
-            name.setText(app.loadLabel(pm)); name.setTextColor(Color.WHITE);
-            name.setTextSize(15); name.setGravity(Gravity.CENTER);
+            ImageView icon = new ImageView(this);
+            try { icon.setImageDrawable(app.loadIcon(pm)); } catch (Exception ignored) {}
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            card.addView(icon, new LinearLayout.LayoutParams(dp(72), dp(72)));
+
+            TextView name = label(String.valueOf(app.loadLabel(pm)), 15, Color.WHITE, true);
+            name.setGravity(Gravity.CENTER);
             name.setMaxLines(2);
-            card.addView(name);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
+            np.topMargin = dp(12);
+            card.addView(name, np);
+
             card.setOnFocusChangeListener((v, focused) -> {
-                v.setBackground(bg(focused ? 0xFF41678D : 0xFF26384D, 22));
-                v.setScaleX(focused ? 1.06f : 1f); v.setScaleY(focused ? 1.06f : 1f);
+                v.animate().scaleX(focused ? 1.07f : 1f).scaleY(focused ? 1.07f : 1f).setDuration(140).start();
+                v.setElevation(focused ? dp(15) : dp(2));
+                v.setBackground(focused
+                        ? shape(new int[]{0xFF347CC0, 0xFF1D4F80}, 22, 0xFF9BD5FF)
+                        : shape(new int[]{0xCC203B5A, 0xCC122840}, 22, 0x554E83B5));
             });
+
             card.setOnClickListener(v -> {
                 try {
                     Intent launch = new Intent(Intent.ACTION_MAIN);
                     launch.addCategory(Intent.CATEGORY_LAUNCHER);
-                    launch.setPackage(app.activityInfo.packageName);
                     launch.setClassName(app.activityInfo.packageName, app.activityInfo.name);
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(launch);
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                    try { startActivity(pm.getLaunchIntentForPackage(app.activityInfo.packageName)); }
+                    catch (Exception ignoredAgain) {}
+                }
             });
             if (i == 0) card.requestFocus();
         }
