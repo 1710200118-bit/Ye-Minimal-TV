@@ -1,0 +1,1 @@
+using System.Windows; namespace YeVirtualLocation; public partial class App : Application { }
