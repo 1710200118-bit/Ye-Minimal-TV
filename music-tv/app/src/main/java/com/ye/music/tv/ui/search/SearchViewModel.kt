@@ -49,7 +49,7 @@ class SearchViewModel(
     }
 
     fun loadNextPage() {
-        val current = (_state.value as? UiState.Content)?.data ?: return
+        val current = (_state.value as? UiState.Content<SearchResult>)?.data ?: return
         val next = current.nextPage?.toIntOrNull() ?: return
         val keyword = activeKeyword
         searchJob?.cancel()
