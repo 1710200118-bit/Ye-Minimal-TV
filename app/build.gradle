@@ -10,7 +10,7 @@ android {
         applicationId 'com.ye.minimaltv'
         minSdk 23
         targetSdk 30
-        versionCode 1
-        versionName '1.0'
+        versionCode 4
+        versionName '4.0'
     }
 }
