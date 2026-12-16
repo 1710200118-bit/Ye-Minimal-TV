@@ -43,3 +43,13 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - 国内商业平台目前只提供官方搜索跳转，不伪装成已接入的开放 API，也不绕过付费或 DRM。
 
 模块 1 当前实现的是搜索基础设施和 WebView 首页的历史/快捷搜索交互；Room 历史与 Kotlin ViewModel 已建立，尚未将 WebView 历史迁移到 Room。拼音匹配能力已落在 Kotlin 搜索域层，后续原生 Compose 搜索页接入。完成编译和 APK 产物验证后，再进行电视实机验收。
+
+
+## 模块 2：多音源聚合（开发中）
+
+- Audius 与 Internet Archive 两个公开目录并行搜索；单个音源失败时保留另一个音源的结果。
+- Internet Archive 先检索音频条目，再读取条目文件清单，只挑选非私有且有文件大小的 MP3 文件。
+- 统一歌曲模型增加 playbackUrl；Audius 使用官方 track stream 路由，Internet Archive 使用条目 MP3 下载路由。
+- 按标准化后的歌曲名和歌手去重，结果保留来源标识、封面和音源质量标签。
+- 仅标记存在可解析公开音频文件的 Internet Archive 结果为可播放；访问限制、无 MP3 文件或元数据失败的条目会跳过。
+- 注意：Internet Archive 条目授权条件因上传者而异；应用只检索公开可访问文件，播放/使用仍需遵守各条目的版权与许可要求。
