@@ -6,7 +6,6 @@ import retrofit2.http.Query
 
 data class AudiusSearchResponse(@Json(name = "data") val data: List<AudiusTrackDto> = emptyList())
 
-@JsonClass(generateAdapter = true)
 data class AudiusTrackDto(
     val id: String,
     val title: String?,
@@ -15,10 +14,8 @@ data class AudiusTrackDto(
     val artwork: AudiusArtworkDto?
 )
 
-@JsonClass(generateAdapter = true)
 data class AudiusUserDto(val name: String?)
 
-@JsonClass(generateAdapter = true)
 data class AudiusArtworkDto(
     @Json(name = "150x150") val small: String?,
     @Json(name = "480x480") val large: String?
