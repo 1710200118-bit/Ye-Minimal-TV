@@ -26,7 +26,7 @@ data class ArchiveFileDto(
     val name: String? = null,
     val format: String? = null,
     val size: String? = null,
-    val private: String? = null,
+    @Json(name = "private") val isPrivate: String? = null,
     @Json(name = "source") val source: String? = null
 )
 
