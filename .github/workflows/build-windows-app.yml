@@ -1,0 +1,25 @@
+name: Build Ye Virtual Location Windows
+on:
+  push:
+    paths:
+      - 'windows-app/**'
+      - '.github/workflows/build-windows-app.yml'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish self-contained Windows x64 EXE
+        run: dotnet publish windows-app/YeVirtualLocation.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ye-Virtual-Location-Windows-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 30
