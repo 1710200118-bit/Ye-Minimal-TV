@@ -56,6 +56,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Align Java and Kotlin JVM targets
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          printf '\n// CI compatibility: align Kotlin bytecode with Java 8 target.\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { kotlinOptions.jvmTarget = "1.8" }\n' >> app/build.gradle
+
       - name: Build debug APK
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon assembleDebug
