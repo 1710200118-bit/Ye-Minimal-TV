@@ -225,7 +225,6 @@ public class MainActivity extends Activity {
         }
         for(int i=0;i<apps.size();i++) addAppCard(apps.get(i),i==0);
         addAddAppCard();
-        if(apps.isEmpty()) addAddAppCard();
     }
 
     private boolean containsPackage(String pkg) {
@@ -257,6 +256,7 @@ public class MainActivity extends Activity {
         TextView title=label("添加应用",16,Color.WHITE,true); title.setGravity(Gravity.CENTER); card.addView(title);
         card.setOnFocusChangeListener((v,f)->{v.setScaleX(f?1.06f:1f);v.setScaleY(f?1.06f:1f);v.setBackground(shape(f?new int[]{0xFF347CC0,0xFF1D4F80}:new int[]{0x553D6487,0x55203958},22,f?0xFFB9E2FF:0x887DB7E8));});
         card.setOnClickListener(v->showAddAppDialog());
+        if(apps.isEmpty()) card.requestFocus();
     }
 
     private void showAddAppDialog() {
