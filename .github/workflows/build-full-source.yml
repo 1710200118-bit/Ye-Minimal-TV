@@ -29,31 +29,23 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Download source archive from the published release
-        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir source
-          gh release download "${{ github.event.release.tag_name }}" \
+          SOURCE_TAG="${{ github.event.release.tag_name || 'v2.3-full-source' }}"
+          gh release download "$SOURCE_TAG" \
             --repo "${{ github.repository }}" \
             --pattern "AppleTVLauncher_Full_Android11.zip" \
             --dir source
           unzip -q source/AppleTVLauncher_Full_Android11.zip -d source/unpacked
 
-      - name: Check out repository for manual runs
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@v4
-
       - name: Locate Android project
         id: project
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
-            ROOT="$(find source/unpacked -name settings.gradle -o -name settings.gradle.kts | head -n 1)"
-            test -n "$ROOT"
-            PROJECT_DIR="$(dirname "$ROOT")"
-          else
-            PROJECT_DIR="$GITHUB_WORKSPACE"
-          fi
+          ROOT="$(find source/unpacked -name settings.gradle -o -name settings.gradle.kts | head -n 1)"
+          test -n "$ROOT"
+          PROJECT_DIR="$(dirname "$ROOT")"
           test -f "$PROJECT_DIR/app/build.gradle" -o -f "$PROJECT_DIR/app/build.gradle.kts"
           test -f "$PROJECT_DIR/app/src/main/java/com/example/appletvlauncher/MainActivity.kt"
           test -d "$PROJECT_DIR/app/src/main/assets/wallpapers"
@@ -75,11 +67,11 @@ jobs:
             output/Ye-Minimal-TV-2.3-debug.apk
 
       - name: Upload APK to release
-        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          SOURCE_TAG="${{ github.event.release.tag_name || 'v2.3-full-source' }}"
+          gh release upload "$SOURCE_TAG" \
             output/Ye-Minimal-TV-2.3-debug.apk --clobber
 
       - name: Upload APK as workflow artifact
