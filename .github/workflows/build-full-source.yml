@@ -1,0 +1,86 @@
+name: Build full Apple TV Launcher APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Download source archive from the published release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir source
+          gh release download "${{ github.event.release.tag_name }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "AppleTVLauncher_Full_Android11.zip" \
+            --dir source
+          unzip -q source/AppleTVLauncher_Full_Android11.zip -d source/unpacked
+
+      - name: Check out repository for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Locate Android project
+        id: project
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            ROOT="$(find source/unpacked -name settings.gradle -o -name settings.gradle.kts | head -n 1)"
+            test -n "$ROOT"
+            PROJECT_DIR="$(dirname "$ROOT")"
+          else
+            PROJECT_DIR="$GITHUB_WORKSPACE"
+          fi
+          test -f "$PROJECT_DIR/app/build.gradle" -o -f "$PROJECT_DIR/app/build.gradle.kts"
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Rename APK
+        run: |
+          mkdir -p output
+          cp "${{ steps.project.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" \
+            output/Ye-Minimal-TV-2.3-debug.apk
+
+      - name: Upload APK to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            output/Ye-Minimal-TV-2.3-debug.apk --clobber
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ye-Minimal-TV-2.3-debug-apk
+          path: output/Ye-Minimal-TV-2.3-debug.apk
+          retention-days: 30
