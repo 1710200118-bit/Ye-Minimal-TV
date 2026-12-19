@@ -53,6 +53,8 @@ jobs:
             PROJECT_DIR="$GITHUB_WORKSPACE"
           fi
           test -f "$PROJECT_DIR/app/build.gradle" -o -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/java/com/example/appletvlauncher/MainActivity.kt"
+          test -d "$PROJECT_DIR/app/src/main/assets/wallpapers"
           echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
       - name: Set up Gradle
